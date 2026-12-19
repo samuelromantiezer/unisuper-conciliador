@@ -1430,9 +1430,46 @@
         const SUPABASE_URL = 'https://ikhutmmeeemkzkakpmal.supabase.co';
         const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlraHV0bW1lZWVta3prYWtwbWFsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk1MTg4OTgsImV4cCI6MjEwNTA5NDg5OH0.2ELvpYAmnP9bo9CrDjMpGJ0ORgb8p-yQvC8jCCDjPW4';
 
-        // URL ATUAL DO TÚNEL CLOUDFLARE GERADA NO POWERSHELL
+        // Endereço do servidor de comunicação do ERP.
+        // O navegador deve usar o endereço da máquina que executa o servidor,
+        // e não localhost, pois o fonte pode estar aberto em outro computador.
         const URL_SERVIDOR_LOCAL = 'http://10.0.0.33:5000';
-        const URL_MAPA_RESUMO = 'http://localhost:5000';
+        const URL_MAPA_RESUMO = URL_SERVIDOR_LOCAL;
+
+        // Executa consultas somente leitura no PostgreSQL do ERP.
+        // O SQL e os parâmetros são definidos pelas funções do próprio fonte.
+        async function consultarERP(sql, parametros = []) {
+            if (typeof sql !== 'string' || !sql.trim()) {
+                throw new Error('A consulta SQL não foi informada.');
+            }
+            if (!Array.isArray(parametros)) {
+                throw new Error('Os parâmetros da consulta devem ser enviados em uma lista.');
+            }
+
+            let resposta;
+            try {
+                resposta = await fetch(`${URL_SERVIDOR_LOCAL}/api/erp/consultar`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sql, parametros })
+                });
+            } catch (erro) {
+                throw new Error('Não foi possível conectar ao servidor do ERP em ' + URL_SERVIDOR_LOCAL + '. Verifique se o servidor está iniciado e se o computador permite a conexão pela rede.');
+            }
+
+            let resultado;
+            try {
+                resultado = await resposta.json();
+            } catch (_) {
+                throw new Error('O servidor do ERP retornou uma resposta inválida.');
+            }
+
+            if (!resposta.ok) {
+                throw new Error(resultado.erro || resultado.mensagem || ('Falha na consulta ao ERP (HTTP ' + resposta.status + ').'));
+            }
+
+            return resultado;
+        }
 
         let supabaseClient = null;
         let dadosFornecedoresCache = [];
