@@ -1,5 +1,8 @@
 'use strict';
 
+// Carrega as configurações locais do arquivo .env (não versionado).
+require('dotenv').config();
+
 // ============================================================
 // CONCILIADOR UNISUPER
 // Servidor de comunicação: não contém regras de conciliação.
