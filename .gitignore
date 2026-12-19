@@ -1,0 +1,11 @@
+# Dependências
+node_modules/
+
+# Credenciais e configurações locais
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
