@@ -2399,8 +2399,101 @@
         }
 
         async function executarCruzamento(tipo) {
-            alert('Esta função de Conciliações está em reconstrução. A estrutura da tela foi preservada.');
-            return Promise.resolve();
+            if (tipo !== 'caixa') {
+                alert('Esta consulta está disponível somente para o Mapa Resumo.');
+                return;
+            }
+
+            const dataInicial = document.getElementById('filtro-mapa-resumo-inicial')?.value || '';
+            const dataFinal = document.getElementById('filtro-mapa-resumo-final')?.value || '';
+            const lojaSelecionada = document.getElementById('filtro-mapa-loja')?.value || '';
+            const botao = document.querySelector('button[onclick="executarCruzamento(\'caixa\')"]');
+            const textoOriginal = botao?.innerHTML;
+
+            if (!dataInicial || !dataFinal) {
+                alert('Informe a Data Inicial e a Data Final para executar o Mapa Resumo.');
+                return;
+            }
+            if (dataInicial > dataFinal) {
+                alert('A Data Inicial não pode ser maior que a Data Final.');
+                return;
+            }
+
+            const sqlMapaResumo = `
+                WITH resumo_mapas AS (
+                    SELECT
+                        id_loja,
+                        data,
+                        SUM((gtfinal - gtinicial) - cancelamento - desconto) AS valor_venda
+                    FROM maparesumo
+                    WHERE data BETWEEN $1 AND $2
+                    GROUP BY id_loja, data
+                ),
+                resumo_caixa AS (
+                    SELECT
+                        id_loja,
+                        data,
+                        SUM(vendabruta - cancelamento - desconto) AS venda_liquida
+                    FROM caixa
+                    WHERE data BETWEEN $1 AND $2
+                    GROUP BY id_loja, data
+                )
+                SELECT
+                    m.id_loja,
+                    m.data,
+                    m.valor_venda,
+                    c.venda_liquida,
+                    (m.valor_venda - c.venda_liquida) AS diferenca
+                FROM resumo_mapas m
+                INNER JOIN resumo_caixa c
+                    ON m.id_loja = c.id_loja
+                   AND m.data = c.data
+                WHERE ($3 IS NULL OR m.id_loja = $3)
+                ORDER BY m.data, m.id_loja
+            `;
+
+            try {
+                if (botao) {
+                    botao.disabled = true;
+                    botao.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Consultando...</span>';
+                }
+
+                const resultado = await consultarERP(sqlMapaResumo, [
+                    dataInicial,
+                    dataFinal,
+                    lojaSelecionada || null
+                ]);
+
+                if (resultado?.sucesso === false) {
+                    throw new Error(resultado.mensagem || resultado.erro || 'O ERP não conseguiu executar a consulta.');
+                }
+
+                const linhas = Array.isArray(resultado?.linhas) ? resultado.linhas : [];
+                mapaResumoDados = linhas.map(item => ({
+                    ...item,
+                    id_loja: item.id_loja,
+                    valor_venda: Number(item.valor_venda || 0),
+                    venda_liquida: Number(item.venda_liquida || 0),
+                    diferenca: Number(item.diferenca || 0)
+                }));
+
+                preencherFiltrosMapaResumo();
+                renderizarMapaResumo();
+
+                if (mapaResumoDados.length === 0) {
+                    alert('Consulta concluída, mas não foram encontrados registros para o período e a loja informados.');
+                } else {
+                    console.info('Mapa Resumo consultado no ERP:', mapaResumoDados.length, 'registro(s).');
+                }
+            } catch (erro) {
+                console.error('Erro ao executar Mapa Resumo:', erro);
+                alert('Não foi possível executar o Mapa Resumo.\n\n' + (erro.message || erro));
+            } finally {
+                if (botao) {
+                    botao.disabled = false;
+                    botao.innerHTML = textoOriginal || '<i class="fa-solid fa-play"></i><span>Executar</span>';
+                }
+            }
         }
 
         function fiscalNumero(valor) {
