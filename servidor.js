@@ -104,12 +104,23 @@ app.post('/api/erp/consultar', async (req, res) => {
             try { await conexao.query('ROLLBACK'); } catch (_) {}
         }
 
-        console.error('[ERP] Falha na consulta:', erro.message);
+        // Registra o objeto completo: alguns erros de runtime podem não
+        // preencher "message", embora tragam código, stack ou outras propriedades.
+        const diagnostico = {
+            tipo: erro && erro.name ? erro.name : typeof erro,
+            mensagem: erro && erro.message ? erro.message : String(erro),
+            codigo: erro && erro.code ? erro.code : null,
+            detalhe: erro && erro.detail ? erro.detail : null,
+            dica: erro && erro.hint ? erro.hint : null,
+            stack: erro && erro.stack ? erro.stack : null
+        };
+
+        console.error('[ERP] Falha na consulta:', diagnostico);
 
         return res.status(500).json({
             sucesso: false,
             mensagem: 'Não foi possível consultar o banco ERP.',
-            erro: process.env.NODE_ENV === 'development' ? erro.message : undefined
+            erro: process.env.NODE_ENV === 'development' ? diagnostico : undefined
         });
     } finally {
         if (conexao) conexao.release();
