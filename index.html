@@ -1471,6 +1471,16 @@
             return resultado;
         }
 
+        // Títulos das telas principais usados pelo menu e pela restauração da última aba.
+        const titulosAbas = {
+            cadastro: 'Cadastros (De/Para)',
+            conciliacoes: 'Conciliações',
+            folha: 'Folha de Pagamento',
+            importacoes: 'Importações',
+            exportacoes: 'Exportações',
+            relatorios: 'Relatórios'
+        };
+
         let supabaseClient = null;
         let dadosFornecedoresCache = [];
 
