@@ -2309,21 +2309,42 @@
             const selectLoja = document.getElementById('filtro-mapa-loja');
             if (!selectLoja) return;
 
-            const lojas = [...new Set(
-                mapaResumoDados.map(item => String(item.id_loja ?? '').trim()).filter(Boolean)
-            )].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+            // A lista de lojas vem do cadastro do sistema (Supabase), e não
+            // dos resultados da consulta. Assim é possível escolher a loja
+            // antes de executar o Mapa Resumo.
+            const cadastro = lerListaCadastro('lojas');
+            const opcoesCadastro = cadastro
+                .filter(loja => loja && loja.id !== null && loja.id !== undefined)
+                .map(loja => ({
+                    valor: String(loja.id).trim(),
+                    codigo: String(loja.codigo ?? '').trim(),
+                    nome: String(loja.nome ?? loja.descricao ?? '').trim()
+                }))
+                .filter(loja => loja.valor)
+                .sort((a, b) => (a.codigo || a.valor).localeCompare(
+                    b.codigo || b.valor, 'pt-BR', { numeric: true, sensitivity: 'base' }
+                ));
+
+            // Mantém uma alternativa caso o cadastro ainda não tenha sido carregado.
+            const opcoes = opcoesCadastro.length
+                ? opcoesCadastro
+                : [...new Set(mapaResumoDados.map(item => String(item.id_loja ?? '').trim()).filter(Boolean))]
+                    .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }))
+                    .map(valor => ({ valor, codigo: valor, nome: '' }));
 
             const valorAtual = selectLoja.value;
             selectLoja.innerHTML = '<option value="">Todas as Lojas</option>';
 
-            lojas.forEach(loja => {
+            opcoes.forEach(loja => {
                 const option = document.createElement('option');
-                option.value = loja;
-                option.textContent = `Loja ${loja}`;
+                option.value = loja.valor;
+                option.textContent = loja.nome
+                    ? `${loja.codigo || loja.valor} - ${loja.nome}`
+                    : `Loja ${loja.codigo || loja.valor}`;
                 selectLoja.appendChild(option);
             });
 
-            if (lojas.includes(valorAtual)) selectLoja.value = valorAtual;
+            if (opcoes.some(loja => loja.valor === valorAtual)) selectLoja.value = valorAtual;
         }
 
         function renderizarMapaResumo() {
@@ -3541,6 +3562,7 @@
             const listaLojas = document.getElementById('lista-lojas');
             if (listaLojas) listaLojas.innerHTML = lojasFiltradas.length ? lojasFiltradas.map(x=>`<tr><td class="p-3 font-medium">${escapeHtml(x.codigo)}</td><td class="p-3">${escapeHtml(x.nome)}</td><td class="p-3 text-center"><button onclick="excluirCadastro('lojas',${x.id})" class="text-red-500 hover:text-red-700"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('') : '<tr><td colspan="3" class="p-6 text-center text-slate-400">Nenhuma loja cadastrada.</td></tr>';
             atualizarOpcoesLojas();
+            preencherFiltrosMapaResumo();
             const planoFiltrado = plano.filter(x => (!filtroCodigo || String(x.codigo || '').toLowerCase().includes(filtroCodigo)) && (!filtroNome || String(x.descricao || '').toLowerCase().includes(filtroNome)));
             document.getElementById('lista-plano').innerHTML = planoFiltrado.length ? planoFiltrado.map(x=>`<tr><td class="p-3 text-center"><input type="checkbox" class="plano-check rounded" data-id="${x.id}" onchange="atualizarContagemPlano()"></td><td class="p-3 font-medium">${escapeHtml(x.codigo)}</td><td class="p-3">${escapeHtml(x.descricao)}</td><td class="p-3 text-center"><button onclick="excluirCadastro('plano',${x.id})" class="text-red-500 hover:text-red-700"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('') : '<tr><td colspan="4" class="p-6 text-center text-slate-400">Nenhuma conta encontrada.</td></tr>';
             atualizarContagemPlano();
