@@ -1475,7 +1475,14 @@
         let dadosFornecedoresCache = [];
 
         try {
-            supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+            supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+                auth: {
+                    persistSession: true,
+                    autoRefreshToken: true,
+                    detectSessionInUrl: true,
+                    storage: window.localStorage
+                }
+            });
             verificarSessao();
         } catch (e) {
             console.error("Erro ao inicializar Supabase:", e);
@@ -1484,13 +1491,27 @@
 
         async function verificarSessao() {
             if (!supabaseClient) return;
+
+            // Registra primeiro o observador de autenticação para não perder
+            // a restauração da sessão durante o carregamento da página.
+            supabaseClient.auth.onAuthStateChange((_event, session) => {
+                if (session) {
+                    mostrarApp();
+                } else {
+                    mostrarLogin();
+                }
+            });
+
             try {
-                const { data: { session } } = await supabaseClient.auth.getSession();
-                if (session) { mostrarApp(); } else { mostrarLogin(); }
-                supabaseClient.auth.onAuthStateChange((_event, session) => {
-                    if (session) { mostrarApp(); } else { mostrarLogin(); }
-                });
+                const { data, error } = await supabaseClient.auth.getSession();
+                if (error) throw error;
+                if (data && data.session) {
+                    mostrarApp();
+                } else {
+                    mostrarLogin();
+                }
             } catch (err) {
+                console.error('Erro ao restaurar sessão do Supabase:', err);
                 mostrarLogin();
             }
         }
@@ -1506,8 +1527,8 @@
             atualizarStatusSupabase(true, "Conectado ao Supabase");
             carregarCadastros();
 
-            const abaSalva = sessionStorage.getItem('unisuper_aba_atual') || 'cadastro';
-            const subAbaSalva = sessionStorage.getItem('unisuper_subaba_atual') || 'caixa';
+            const abaSalva = localStorage.getItem('unisuper_aba_atual') || 'cadastro';
+            const subAbaSalva = localStorage.getItem('unisuper_subaba_atual') || 'caixa';
 
             switchTab(abaSalva, false);
             switchSubTab(subAbaSalva, false);
@@ -1555,8 +1576,8 @@
 
         async function fazerLogout() {
             if (supabaseClient) { await supabaseClient.auth.signOut(); }
-            sessionStorage.removeItem('unisuper_aba_atual');
-            sessionStorage.removeItem('unisuper_subaba_atual');
+            localStorage.removeItem('unisuper_aba_atual');
+            localStorage.removeItem('unisuper_subaba_atual');
             mostrarLogin();
         }
 
@@ -3281,7 +3302,7 @@
                 btnAlvo.classList.remove('text-slate-300');
                 btnAlvo.classList.add('bg-unisuperBlue', 'text-white', 'shadow');
             }
-            if (salvar) sessionStorage.setItem('unisuper_aba_atual', tabId);
+            if (salvar) localStorage.setItem('unisuper_aba_atual', tabId);
         }
 
         function switchSubTab(subTabId, salvar = true) {
@@ -3298,7 +3319,7 @@
                 btnSubAlvo.classList.remove('border-transparent', 'text-slate-500');
                 btnSubAlvo.classList.add('border-unisuperBlue', 'text-unisuperBlue');
             }
-            if (salvar) sessionStorage.setItem('unisuper_subaba_atual', subTabId);
+            if (salvar) localStorage.setItem('unisuper_subaba_atual', subTabId);
             marcarModuloConciliacaoAtivo(subTabId);
             alternarSubmenuConciliacoes(true);
             if (subTabId === 'financeiro') {
@@ -3320,7 +3341,7 @@
             const abrir = forcarEstado === null ? fechadoAtual : Boolean(forcarEstado);
             submenu.classList.toggle('submenu-fechado', !abrir);
             if (icone) icone.classList.toggle('submenu-aberto', abrir);
-            try { sessionStorage.setItem('unisuper_submenu_conciliacoes_aberto', abrir ? '1' : '0'); } catch (e) {}
+            try { localStorage.setItem('unisuper_submenu_conciliacoes_aberto', abrir ? '1' : '0'); } catch (e) {}
         }
 
         function marcarModuloConciliacaoAtivo(subTabId) {
