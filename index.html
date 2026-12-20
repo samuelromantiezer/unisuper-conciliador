@@ -2538,6 +2538,11 @@
             }
         }
 
+        // Estado inicial do módulo Fiscal. As rotinas de consulta estão em reconstrução;
+        // manter os arrays definidos evita falhas durante a inicialização das abas.
+        let dadosConciliacaoFiscal = [];
+        const estruturaConciliacaoFiscal = [];
+
         function fiscalNumero(valor) {
             if (valor === null || valor === undefined || valor === '' || valor === '-') return null;
             let numero;
@@ -3371,7 +3376,9 @@
 
             // Ao entrar na aba Fiscal, a grade completa já fica montada na tela.
             // A consulta continua responsável apenas por atualizar os valores.
-            if (modulo === 'fiscal' && aba === 'icms' && typeof renderizarConciliacaoFiscal === 'function') {
+            if (modulo === 'fiscal' && aba === 'icms' &&
+                typeof renderizarConciliacaoFiscal === 'function' &&
+                Array.isArray(estruturaConciliacaoFiscal) && estruturaConciliacaoFiscal.length) {
                 renderizarConciliacaoFiscal(estruturaConciliacaoFiscal);
             }
 
